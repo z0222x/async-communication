@@ -1,0 +1,22 @@
+
+
+{
+  "name": "async-communction",
+  "version-string": "1.0.0",
+  "dependencies": [
+    "boost-asio",
+    "boost-system",
+    {
+      "name": "cpp-httplib",
+      "features": [ "openssl" ]
+    }
+  ]
+}
+
+
+
+
+
+
+
+

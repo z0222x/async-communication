@@ -1,0 +1,31 @@
+build*/
+vcpkg_installed/
+.vs/
+*.user
+.env
+
+
+# 临时文件
+temp/
+
+
+# CMake 构建目录
+build-win/
+build-vcpkg/
+out/
+cmake-build-*/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
