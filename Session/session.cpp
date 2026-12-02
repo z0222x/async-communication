@@ -96,8 +96,14 @@ void Session::do_read() {
 				std::size_t bytes_transferred
 				) {
 					if (ec) {
-						std::cerr << "Read error: "
-							<< ec.message() << '\n';
+						if (ec == boost::asio::error::eof) {//断开连接
+							std::cout <<self->clientName<<"客户正常断开连接\n";
+						}
+						else {
+							std::cerr << "Read error: "
+								<< ec.message() << '\n';
+						}
+
 						return;
 					}
 					std::istream input(&(self->readBuffer_));
@@ -105,7 +111,6 @@ void Session::do_read() {
 					std::getline(input, rMessage);
 					if (!(self->noName))std::cout << self->clientName << "发送消息：" << rMessage << '\n';
 					else std::cout << "服务端读取到注册消息：" << rMessage << '\n';
-					
 					self->handle_request(rMessage);
 					
 			})
