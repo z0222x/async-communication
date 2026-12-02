@@ -2,6 +2,7 @@
 #include<boost/asio.hpp>
 #include<string>
 #include<memory>
+#include <cstdint>
 
 
 
@@ -28,10 +29,12 @@ class CLIENTPROTOCOL_API Client :
 private:
 	tcp::resolver resolver_;
 	tcp::socket clientSocket;
+	std::string clientName;
 	std::string host_;
 	std::string port_;
 	std::string messageStr;
 	boost::asio::streambuf response_;
+	std::uint64_t request_id{ 1 };
 	void do_connect(tcp::resolver::results_type endpoints);
 	void do_write();
 	void do_read();
@@ -40,9 +43,9 @@ private:
 public:
 	explicit Client(
 		boost::asio::io_context& io,
+		std::string n,
 		std::string h,
-		std::string p,
-		std::string m);
+		std::string p);
 	void start();
 
 };

@@ -23,11 +23,15 @@ int main() {
 	try {
 		boost::asio::io_context io;
 
+		std::cout << "请输入客户名字：";
+		std::string name;
+		std::cin >> name;
+		std::cout << '\n';
 		auto client = std::make_shared<Client>(
 			io,
+			name,
 			"127.0.0.1",
-			"9000",
-			"Hello Async Boost.Asio"
+			"9000"
 			);
 
 		client->start();

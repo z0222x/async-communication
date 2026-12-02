@@ -2,6 +2,10 @@
 #include"async_echo_server.h"
 #include<boost/asio.hpp>
 #include<stdexcept>
+#include<thread>
+#include<vector>
+#include"LLMClient.h"
+#include"threadpool.h"
 
 
 
@@ -25,11 +29,25 @@ int main() {
 
         boost::asio::io_context io;
 
-        Server server(io, 9000);
+        const char* modelEnv = std::getenv("DASHSCOPE_MODEL");
+        std::string modelName = (modelEnv != nullptr && *modelEnv != '\0') ? modelEnv : "qwen3.7-plus";
+        ThreadPool businessPool_(5);
+        std::shared_ptr<LLMClient> llmClient_ = std::make_shared<LLMClient>(modelName);
+        Server server(io, 9000, businessPool_, llmClient_);
 
         std::cout << "Async Server listening on 9000...\n";
+        std::vector<std::thread> workers;
 
-        io.run();
+        for (int i = 0; i < 4; i++) {
+            workers.emplace_back([&io]() {
+                io.run();
+                });
+        }
+
+
+        for (auto& t : workers) {
+            t.join();
+        }
 
     }
     catch (const std::exception& e) {

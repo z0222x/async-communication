@@ -15,7 +15,23 @@ endif()
 
 find_package(Boost REQUIRED COMPONENTS system)#COMPONENTS system 要求找到Boost.System
 find_package(Threads REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+find_package(httplib CONFIG REQUIRED)
+find_package(OpenSSL REQUIRED)
 
+add_library(ThreadPool STATIC
+    ThreadPool/threadpool.cpp)
+target_include_directories(ThreadPool PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/ThreadPool)
+set_target_properties(ThreadPool PROPERTIES
+                      POSITION_INDEPENDENT_CODE ON)
+
+add_library(LLMProtocol STATIC
+    LLMClient/LLMClient.cpp)
+target_include_directories(LLMProtocol PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/LLMClient)
+set_target_properties(LLMProtocol PROPERTIES
+                      POSITION_INDEPENDENT_CODE ON)
 
 add_library(SessionProtocol STATIC
             Session/session.cpp)
@@ -23,6 +39,7 @@ target_include_directories(SessionProtocol PUBLIC
                            ${CMAKE_CURRENT_SOURCE_DIR}/Session)
 set_target_properties(SessionProtocol PROPERTIES
                       POSITION_INDEPENDENT_CODE ON)
+
 
 add_library(ServerProtocol SHARED
             Server/async_echo_server.cpp)
@@ -43,20 +60,37 @@ add_executable (mainServer src/servermain.cpp)
 add_executable (mainClient src/clientmain.cpp)
 
 
+target_link_libraries(ThreadPool PUBLIC
+    Threads::Threads)
+
+
+target_compile_definitions(LLMProtocol
+                           PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT) #启用cpp-httplib的OpenSSL功能
+
+target_link_libraries(LLMProtocol PUBLIC
+    nlohmann_json::nlohmann_json
+    httplib::httplib
+    OpenSSL::SSL
+    OpenSSL::Crypto
+)
+
 target_link_libraries(SessionProtocol PUBLIC
-                      Boost::system)
+                      Boost::system
+                      ThreadPool
+                      LLMProtocol)
 
 target_link_libraries(ServerProtocol 
                       PUBLIC
                       Boost::system
+                      ThreadPool
+                      LLMProtocol
                       PRIVATE
                       SessionProtocol
-                      Threads::Threads)
+                     )
 target_link_libraries(ClientProtocol 
                       PUBLIC
                       Boost::system
-                      PRIVATE
-                      Threads::Threads)
+                      )
 
 
 target_link_libraries(mainServer PRIVATE

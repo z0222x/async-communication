@@ -6,8 +6,8 @@
 #include<iostream>
 
 
-Server::Server(boost::asio::io_context& io, unsigned short port)
-	:acceptor_(io,tcp::endpoint(tcp::v4(),port)){
+Server::Server(boost::asio::io_context& i, unsigned short port,ThreadPool& p, std::shared_ptr<LLMClient> l)
+	:acceptor_(i,tcp::endpoint(tcp::v4(),port)),io(i), businessPool_(p),llm(l) {
 	do_accept();
 }
 
@@ -15,7 +15,7 @@ void Server::do_accept() {
 	auto clientSocketPtr = std::make_shared<tcp::socket>(acceptor_.get_executor());
 	acceptor_.async_accept(
 		*clientSocketPtr,
-		[this,clientSocketPtr](
+		[this, clientSocketPtr](
 			const boost::system::error_code& ec
 			) {
 				if (ec == boost::asio::error::operation_aborted) {
@@ -28,11 +28,12 @@ void Server::do_accept() {
 						<< ec.message() << '\n';
 					return;
 			    }
-				auto clientSession = std::make_shared<Session>(std::move(*clientSocketPtr));
+				auto clientSession = std::make_shared<Session>(
+					this->io,std::move(*clientSocketPtr),this->businessPool_,this->llm);
 				clientSession->start();
 
-				if (acceptor_.is_open()) {
-					do_accept();
+				if (this->acceptor_.is_open()) {
+					this->do_accept();
 				}
 		});
     

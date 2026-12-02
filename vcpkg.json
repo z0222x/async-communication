@@ -4,6 +4,7 @@
   "name": "async-communction",
   "version-string": "1.0.0",
   "dependencies": [
+    "nlohmann-json",
     "boost-asio",
     "boost-system",
     {

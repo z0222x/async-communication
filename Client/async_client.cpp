@@ -2,18 +2,17 @@
 #include<utility>
 #include<stdexcept>
 #include<iostream>
+#include<nlohmann/json.hpp>
 
-
-
+using json = nlohmann::json;
 
 Client::Client(
 	boost::asio::io_context& io,
+	std::string n,
 	std::string h,
-	std::string p,
-	std::string m)
-	:resolver_(io), clientSocket(io), host_(std::move(h)), port_(std::move(p)), messageStr(std::move(m)), response_(64 * 1024) {
+	std::string p)
+	:resolver_(io), clientSocket(io),clientName(n),host_(std::move(h)), port_(std::move(p)), response_(64 * 1024) {
 
-	if (messageStr.empty() || messageStr.back() != '\n') messageStr.push_back('\n');
 }
 
 
@@ -49,17 +48,24 @@ void Client::do_connect(tcp::resolver::results_type endpoints) {
 						<< ec.message() << '\n';
 					return;
 				}
+				
+				self->messageStr=self->clientName;
 				self->do_write();
 		});
 
 }
 
 void Client::do_write() {
-
+	json strJs = {
+		{"request_id",std::to_string(request_id)},
+		{"message",messageStr}
+	};
+	std::string strRequest = strJs.dump() + '\n';
+	auto requestPtr = std::make_shared<std::string>(std::move(strRequest));
 	boost::asio::async_write(
 		clientSocket,
-		boost::asio::buffer(messageStr),
-		[self= shared_from_this()](
+		boost::asio::buffer(*requestPtr),
+		[self= shared_from_this(), requestPtr](
 			const boost::system::error_code& ec,
 			std::size_t bytes_transferred) {
 				if (ec) {
@@ -68,6 +74,7 @@ void Client::do_write() {
 					return;
 				}
 				std::cout << "已经向服务器发送内容：" << self->messageStr << '\n';
+				self->request_id++;
 				self->do_read();
 		});
 
@@ -87,10 +94,27 @@ void Client::do_read() {
 						<< ec.message() << '\n';
 					return;
 				}
-				std::istream input(&(self->response_));
-				std::string reMessage;
-				std::getline(input, reMessage);
-				std::cout << "服务端发送消息：" << reMessage << '\n';
+				std::string rpStr;
+				std::istream responseInput(&self->response_);
+				std::string responseLine;
+				std::getline(responseInput, responseLine);
+
+				json rpJson = json::parse(responseLine);
+				if (!rpJson.at("ok").get<bool>()) {
+					rpStr = rpJson.at("error").get<std::string>();
+				}
+				else {
+					rpStr = rpJson.at("reply").get<std::string>();
+				}
+				
+				std::cout << "服务端发送消息：" << rpStr << '\n';
+
+				std::cout << "请输入(若要退出 请输入 退出 即可)：";
+				std::cin >> self->messageStr;
+				if (self->messageStr == "退出") return;
+				std::cout << '\n';
+				
+				self->do_write();
 		});
 }
 
