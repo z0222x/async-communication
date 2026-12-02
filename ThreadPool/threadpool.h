@@ -29,15 +29,6 @@ public:
     template<typename T,typename... Args>
     auto submit(T&& t, Args&&... args) {
          
-        {
-            std::lock_guard<std::mutex> lock(mtx);
-            if (tasks.size() >= maxQueueSize_) {
-
-                throw std::runtime_error("任务队列已经满了");
-
-            }
-        }
-
         using returnType = decltype(
             std::declval<T>()(std::declval<Args>()...));
         
@@ -49,6 +40,12 @@ public:
         {
             std::lock_guard<std::mutex> lock(mtx);
             if (stopping) throw std::runtime_error("线程池关闭");
+
+            if (tasks.size() >= maxQueueSize_) {
+
+                throw std::runtime_error("任务队列已经满了");
+
+            }
             std::function<void()> temtask = [task]() {
                 (*task)();
             };

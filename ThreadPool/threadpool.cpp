@@ -6,25 +6,27 @@ ThreadPool::ThreadPool(size_t threadCount) {
 	if (threadCount == 0) throw std::invalid_argument("参数值无效");
 
 	auto twhile = [this]() {
-		std::unique_lock<std::mutex> lock(mtx);
-		cv.wait(lock, [this]() {
-			return stopping || !tasks.empty();
-			});
-		if (stopping && tasks.empty()) return;
-		auto task = std::move(tasks.front());
-		tasks.pop();
-		lock.unlock();
-		
-		try {
-			task();
+		while (true) {
+			std::unique_lock<std::mutex> lock(mtx);
+			cv.wait(lock, [this]() {
+				return stopping || !tasks.empty();
+				});
+			if (stopping && tasks.empty()) return;
+			auto task = std::move(tasks.front());
+			tasks.pop();
+			lock.unlock();
+
+			try {
+				task();
+			}
+			catch (const std::exception& e) {
+				std::cerr << e.what() << '\n';
+			}
+			catch (...) {
+				std::cerr << "未知的任务错误\n";
+			}
+			completeTasks++;
 		}
-		catch (const std::exception& e) {
-			std::cerr << e.what() << '\n';
-		}
-		catch (...) {
-			std::cerr << "未知的任务错误\n";
-		}
-		completeTasks++;
 	};
 	
 	for (int i = 0; i < threadCount; i++) {
