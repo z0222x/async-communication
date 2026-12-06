@@ -26,6 +26,13 @@ target_include_directories(ThreadPool PUBLIC
 set_target_properties(ThreadPool PROPERTIES
                       POSITION_INDEPENDENT_CODE ON)
 
+add_library(RetryPolicy STATIC 
+     RetryPolicy/RetryPolicy.cpp)
+target_include_directories(RetryPolicy PUBLIC
+     ${CMAKE_CURRENT_SOURCE_DIR}/RetryPolicy)
+set_target_properties(RetryPolicy PROPERTIES
+                      POSITION_INDEPENDENT_CODE ON)
+
 add_library(LLMProtocol STATIC
     LLMClient/LLMClient.cpp)
 target_include_directories(LLMProtocol PUBLIC
@@ -39,6 +46,10 @@ target_include_directories(SessionProtocol PUBLIC
                            ${CMAKE_CURRENT_SOURCE_DIR}/Session)
 set_target_properties(SessionProtocol PROPERTIES
                       POSITION_INDEPENDENT_CODE ON)
+
+add_library(Common INTERFACE)
+target_include_directories(Common INTERFACE
+                           ${CMAKE_CURRENT_SOURCE_DIR}/Common)
 
 
 add_library(ServerProtocol SHARED
@@ -67,17 +78,24 @@ target_link_libraries(ThreadPool PUBLIC
 target_compile_definitions(LLMProtocol
                            PRIVATE CPPHTTPLIB_OPENSSL_SUPPORT) #启用cpp-httplib的OpenSSL功能
 
-target_link_libraries(LLMProtocol PUBLIC
+target_link_libraries(LLMProtocol 
+    PUBLIC
+    Common
+    PRIVATE
     nlohmann_json::nlohmann_json
     httplib::httplib
     OpenSSL::SSL
-    OpenSSL::Crypto
-)
+    OpenSSL::Crypto)
+
+target_link_libraries(RetryPolicy PUBLIC
+     Common)
 
 target_link_libraries(SessionProtocol PUBLIC
                       Boost::system
                       ThreadPool
-                      LLMProtocol)
+                      LLMProtocol
+                      Common
+                      RetryPolicy)
 
 target_link_libraries(ServerProtocol 
                       PUBLIC
@@ -85,12 +103,12 @@ target_link_libraries(ServerProtocol
                       ThreadPool
                       LLMProtocol
                       PRIVATE
-                      SessionProtocol
-                     )
+                      SessionProtocol)
+
 target_link_libraries(ClientProtocol 
                       PUBLIC
                       Boost::system
-                      )
+                      Common)
 
 
 target_link_libraries(mainServer PRIVATE

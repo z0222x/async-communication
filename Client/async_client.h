@@ -3,7 +3,7 @@
 #include<string>
 #include<memory>
 #include <cstdint>
-
+#include"common.h"
 
 
 #ifdef _WIN32
@@ -35,10 +35,15 @@ private:
 	std::string messageStr;
 	boost::asio::streambuf response_;
 	std::uint64_t request_id{ 1 };
+	ConnectionState state_{
+		ConnectionState::connected
+	};
 	void do_connect(tcp::resolver::results_type endpoints);
 	void do_write();
 	void do_read();
 	void report_error();
+	void do_graceful_close();
+	void close_now();
 
 public:
 	explicit Client(

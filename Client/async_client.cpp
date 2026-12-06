@@ -48,7 +48,7 @@ void Client::do_connect(tcp::resolver::results_type endpoints) {
 						<< ec.message() << '\n';
 					return;
 				}
-				
+				self->state_ = ConnectionState::connected;
 				self->messageStr=self->clientName;
 				self->do_write();
 		});
@@ -74,6 +74,12 @@ void Client::do_write() {
 					return;
 				}
 				std::cout << "已经向服务器发送内容：" << self->messageStr << '\n';
+				if (self->messageStr == "退出") {
+					self->state_ = ConnectionState::closing;
+					self->do_graceful_close();
+					return;
+				}
+				
 				self->request_id++;
 				self->do_read();
 		});
@@ -90,8 +96,21 @@ void Client::do_read() {
 			const boost::system::error_code& ec,
 			std::size_t bytes_transferred) {
 				if (ec) {
+					if (ec == boost::asio::error::eof &&
+						self->state_ == ConnectionState::closing) {
+						std::cout << "服务端已经正常关闭发送方向！" << '\n';
+						self->close_now();
+						return;
+					}
+
 					std::cerr << "read error: "
 						<< ec.message() << '\n';
+					self->close_now();
+					return;
+				}
+				if (self->state_ == ConnectionState::closing) {
+					std::cout << "等待服务端关闭连接..." << '\n';
+					self->do_read();
 					return;
 				}
 				std::string rpStr;
@@ -109,14 +128,44 @@ void Client::do_read() {
 				
 				std::cout << "服务端发送消息：" << rpStr << '\n';
 
-				std::cout << "请输入(若要退出 请输入 退出 即可)：";
-				std::cin >> self->messageStr;
-				if (self->messageStr == "退出") return;
-				std::cout << '\n';
-				
-				self->do_write();
+
+				if (self->state_ == ConnectionState::connected) {
+					std::cout << "请输入(若要退出 请输入 退出 即可)：";
+					std::cin >> self->messageStr;
+					std::cout << '\n';
+
+					self->do_write();
+				}
 		});
 }
+
+
+
+void Client::do_graceful_close() {
+	boost::system::error_code ec;
+	clientSocket.shutdown(
+		tcp::socket::shutdown_send,
+		ec);
+	if (ec) {
+		std::cerr << "shutdown error:" << ec.message() << '\n';
+		close_now();
+		return;
+	}
+
+	do_read();//读取服务端数据
+}
+
+void Client::close_now() {
+
+	if (state_ == ConnectionState::closed) return;
+	state_ = ConnectionState::closed;
+	boost::system::error_code ec;
+	if (clientSocket.is_open()) clientSocket.close(ec);
+
+}
+
+
+
 
 void Client::report_error(){}
 

@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include<iostream>
 #include<optional>
+#include"common.h"
 
 
 
@@ -9,10 +10,9 @@ class LLMClient {
 
 public:
 	explicit LLMClient(std::string m);
-	std::optional<std::string> generate(
-		const std::string& prompt,
-		std::string& error
-	) const;
+	LLMResult generate(
+		const std::string& prompt) const;
+	
 
 private:
 	std::string model_;

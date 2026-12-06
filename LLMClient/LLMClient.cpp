@@ -8,6 +8,7 @@
 #include<iostream>
 #include<stdexcept>
 
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include<windows.h>
@@ -18,20 +19,24 @@ LLMClient::LLMClient(std::string m)
 
 
 using json = nlohmann::json;
-std::optional<std::string> LLMClient::generate(
-	const std::string& prompt,
-	std::string& error) const {
+LLMResult LLMClient::generate(
+	const std::string& prompt) const {
 
     #ifdef _WIN32
 	  SetConsoleOutputCP(CP_UTF8);
 	  SetConsoleCP(CP_UTF8);
     #endif
 
+	LLMResult lresult;
+
     //获取API
 	const char* apiKey = std::getenv("DASHSCOPE_API_KEY");
 	if (apiKey == nullptr || *apiKey == '\0') {
-		error = "DASHSCOPE_API_KEY不存在";
-		return std::nullopt;
+		lresult.success = false;
+		lresult.error = LLMError::AuthenticationFiled;
+		lresult.httpStatus = 401;
+		lresult.errorMessage = "DASHSCOPE_API_KEY不存在";
+		return lresult;
 	}
 
 	//创建https client
@@ -57,14 +62,22 @@ std::optional<std::string> LLMClient::generate(
 		"application/json"
 	);
 
+
 	if (!result) {
-		error = std::to_string(static_cast<int>(result.error()));
-		return std::nullopt;
+		lresult.success = false;
+		lresult.error = LLMError::UpstreamUnavailable;
+		lresult.httpStatus = 500;
+		lresult.errorMessage = std::to_string(static_cast<int>(result.error()));
+		return lresult;
 	}
 
+
 	if (result->status < 200 || result->status >= 300) {
-		error = "上游API HTTP状态码: " + std::to_string(result->status);
-		return std::nullopt;
+		lresult.success = false;
+		lresult.error = LLMError::Unknown;
+		lresult.httpStatus = result->status;
+		lresult.errorMessage = "上游API HTTP状态码: " + std::to_string(result->status);
+		return lresult;
 	}
 
 	json response;
@@ -72,13 +85,21 @@ std::optional<std::string> LLMClient::generate(
 		response = json::parse(result->body);
 	}
 	catch (const json::parse_error& e) {
-		error = e.what();
-		return std::nullopt;
+
+		lresult.success = false;
+		lresult.error = LLMError::Unknown;
+		lresult.httpStatus = result->status;
+		lresult.errorMessage = e.what();
+		return lresult;
 	}
 
 	if (!response.contains("output")) {
-		error = "无output数组";
-		return std::nullopt;
+
+		lresult.success = false;
+		lresult.error = LLMError::Unknown;
+		lresult.httpStatus = result->status;
+		lresult.errorMessage = "无output数组";
+		return lresult;
 	}
 	std::string ans;
 
@@ -95,15 +116,22 @@ std::optional<std::string> LLMClient::generate(
 	}
 
 	if (ans.empty()) {
-		error = "模型响应中没有找到普通文本内容";
-		return std::nullopt;
+		lresult.success = false;
+		lresult.error = LLMError::Unknown;
+		lresult.httpStatus = result->status;
+		lresult.errorMessage = "模型响应中没有找到普通文本内容";
+		return lresult;
 	}
 
-	return ans;
 
+	lresult.success = true;
+	lresult.reply = ans;
+	lresult.error = LLMError::None;
+	lresult.httpStatus = result->status;
+
+	return lresult;
 
 }
-
 
 
 
